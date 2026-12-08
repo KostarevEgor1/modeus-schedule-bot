@@ -14,7 +14,7 @@ public class StartCommand implements BotCommand {
     public String execute() {
         return """
                 Привет! Я помощник по расписанию Modeus УрФУ.
-                /today — пары на сегодня. Все команды — /help.
+                Выбери период кнопкой внизу. Все команды — /help.
                 """;
     }
 }

@@ -9,17 +9,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import ru.urfu.modeusbot.modeus.ModeusException;
+import ru.urfu.modeusbot.modeus.ModeusException.Reason;
 
 @Component
-public class TokenClaimsReader {
+class TokenClaimsReader {
 
     private final ObjectMapper json;
 
-    public TokenClaimsReader(ObjectMapper json) {
+    TokenClaimsReader(ObjectMapper json) {
         this.json = json;
     }
 
-    public JsonNode read(String token) {
+    JsonNode read(String token) {
         try {
             String[] parts = token.split("\\.");
             if (parts.length != 3) {
@@ -31,25 +32,25 @@ public class TokenClaimsReader {
             }
             return claims;
         } catch (IOException | IllegalArgumentException exception) {
-            throw new ModeusException("Не удалось прочитать метаданные токена Modeus.");
+            throw new ModeusException(Reason.SIGN_IN_FAILED, "Не удалось прочитать метаданные токена Modeus.");
         }
     }
 
-    public Instant expiresAt(JsonNode claims) {
+    Instant expiresAt(JsonNode claims) {
         if (!claims.path("exp").canConvertToLong()) {
-            throw new ModeusException("В токене Modeus отсутствует срок действия exp.");
+            throw new ModeusException(Reason.SIGN_IN_FAILED, "В токене Modeus отсутствует срок действия exp.");
         }
         try {
             return Instant.ofEpochSecond(claims.path("exp").asLong());
         } catch (DateTimeException exception) {
-            throw new ModeusException("Некорректный срок действия токена Modeus.");
+            throw new ModeusException(Reason.SIGN_IN_FAILED, "Некорректный срок действия токена Modeus.");
         }
     }
 
-    public String personId(JsonNode claims) {
+    String personId(JsonNode claims) {
         String personId = claims.path("person_id").asText("");
         if (personId.isBlank()) {
-            throw new ModeusException("В токене нет person_id. Проверьте выбранную учётную запись.");
+            throw new ModeusException(Reason.SIGN_IN_FAILED, "В токене нет person_id.");
         }
         return personId;
     }

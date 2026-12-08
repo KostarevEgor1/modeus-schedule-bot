@@ -11,6 +11,8 @@ import org.telegram.telegrambots.longpolling.starter.AfterBotRegistration;
 import org.telegram.telegrambots.longpolling.starter.SpringLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardRow;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 import ru.urfu.modeusbot.config.TelegramBotProperties;
@@ -23,6 +25,10 @@ public class ModeusTelegramBot implements SpringLongPollingBot, LongPollingUpdat
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ModeusTelegramBot.class);
     private static final int MAX_MESSAGE_LENGTH = 4096;
+    private static final String TODAY = "Сегодня";
+    private static final String TOMORROW = "Завтра";
+    private static final String WEEK = "Неделя";
+    private static final String NEXT = "Ближайшая пара";
     private final TelegramBotProperties properties;
     private final TelegramClient telegramClient;
     private final CommandDispatcher dispatcher;
@@ -84,17 +90,50 @@ public class ModeusTelegramBot implements SpringLongPollingBot, LongPollingUpdat
             return;
         }
         try {
-            var response = dispatcher.dispatch(message.getText());
+            var response = dispatcher.dispatch(commandText(message.getText()));
             if (response.isPresent()) {
-                send(message.getChatId(), response.get());
+                var reply = response.get();
+                var keyboard = reply.showScheduleKeyboard() ? scheduleKeyboard() : null;
+                send(message.getChatId(), reply.text(), keyboard);
             }
         } catch (ModeusException exception) {
-            LOGGER.warn("Не удалось получить расписание Modeus: {}", exception.getMessage());
-            send(message.getChatId(), "Не удалось получить расписание из Modeus. Проверь подключение и попробуй позже.");
+            LOGGER.warn("Не удалось получить расписание Modeus ({}): {}", exception.reason(), exception.getMessage());
+            send(message.getChatId(), switch (exception.reason()) {
+                case CONFIGURATION -> "Не настроен вход в Modeus. Проверь настройки запуска бота.";
+                case TOKEN_EXPIRED -> "Срок действия токена Modeus истекает или уже истёк. Обнови токен или заново войди в Modeus.";
+                case SIGN_IN_FAILED -> "Не удалось войти в Modeus. Проверь вход в браузере и данные, с которыми запущен бот.";
+                case ACCESS_DENIED -> "Modeus отказал в доступе. Проверь, открывается ли расписание в браузере под твоей учётной записью.";
+                case TIMEOUT -> "Modeus не ответил вовремя. Повтори команду чуть позже.";
+                case NETWORK -> "Не удалось подключиться к Modeus. Проверь интернет и повтори команду.";
+                case SERVER_ERROR -> "Modeus временно не может обработать запрос. Попробуй позже.";
+                case INVALID_RESPONSE -> "Не удалось прочитать расписание из Modeus. Пока его можно проверить в браузере.";
+            });
         }
     }
 
+    private String commandText(String text) {
+        return switch (text.strip()) {
+            case TODAY -> "/today";
+            case TOMORROW -> "/tomorrow";
+            case WEEK -> "/week";
+            case NEXT -> "/next";
+            default -> text;
+        };
+    }
+
+    private ReplyKeyboardMarkup scheduleKeyboard() {
+        return ReplyKeyboardMarkup.builder()
+                .keyboardRow(new KeyboardRow(TODAY, TOMORROW))
+                .keyboardRow(new KeyboardRow(WEEK, NEXT))
+                .resizeKeyboard(true)
+                .build();
+    }
+
     private void send(Long chatId, String text) throws TelegramApiException {
+        send(chatId, text, null);
+    }
+
+    private void send(Long chatId, String text, ReplyKeyboardMarkup keyboard) throws TelegramApiException {
         int start = 0;
         while (start < text.length()) {
             int end = Math.min(start + MAX_MESSAGE_LENGTH, text.length());
@@ -108,7 +147,8 @@ public class ModeusTelegramBot implements SpringLongPollingBot, LongPollingUpdat
             }
             String part = text.substring(start, end).strip();
             if (!part.isEmpty()) {
-                telegramClient.execute(SendMessage.builder().chatId(chatId).text(part).build());
+                telegramClient.execute(SendMessage.builder().chatId(chatId).text(part).replyMarkup(keyboard).build());
+                keyboard = null;
             }
             start = end;
         }
