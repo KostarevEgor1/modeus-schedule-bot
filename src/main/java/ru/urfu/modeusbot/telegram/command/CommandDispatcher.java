@@ -26,7 +26,7 @@ public class CommandDispatcher {
         this.botUsername = properties.username();
     }
 
-    public Optional<String> dispatch(String text) {
+    public Optional<Reply> dispatch(String text) {
         if (text == null || text.isBlank()) {
             return Optional.of(unknownCommand());
         }
@@ -39,10 +39,16 @@ public class CommandDispatcher {
             name = name.substring(0, mention);
         }
         BotCommand command = commands.get(name);
-        return Optional.of(command == null ? unknownCommand() : command.execute());
+        if (command == null) {
+            return Optional.of(unknownCommand());
+        }
+        return Optional.of(new Reply(command.execute(), "/start".equals(name)));
     }
 
-    private String unknownCommand() {
-        return "Неизвестная команда. Напиши /help, чтобы посмотреть доступные команды.";
+    private Reply unknownCommand() {
+        return new Reply("Неизвестная команда. Напиши /help, чтобы посмотреть доступные команды.", false);
+    }
+
+    public record Reply(String text, boolean showScheduleKeyboard) {
     }
 }

@@ -7,6 +7,7 @@ import org.springframework.util.StringUtils;
 import ru.urfu.modeusbot.config.ModeusAuthProperties;
 import ru.urfu.modeusbot.config.ModeusProperties;
 import ru.urfu.modeusbot.modeus.ModeusException;
+import ru.urfu.modeusbot.modeus.ModeusException.Reason;
 
 @Service
 public class ModeusSessionProvider {
@@ -17,8 +18,8 @@ public class ModeusSessionProvider {
     private final ModeusSsoAuthenticator authenticator;
     private ModeusSession cached;
 
-    public ModeusSessionProvider(ModeusProperties properties, ModeusAuthProperties auth,
-                                 TokenClaimsReader claimsReader, ModeusSsoAuthenticator authenticator) {
+    ModeusSessionProvider(ModeusProperties properties, ModeusAuthProperties auth,
+                          TokenClaimsReader claimsReader, ModeusSsoAuthenticator authenticator) {
         this.properties = properties;
         this.auth = auth;
         this.claimsReader = claimsReader;
@@ -32,7 +33,7 @@ public class ModeusSessionProvider {
         ModeusSession session = auth.mode() == ModeusAuthProperties.Mode.SSO
                 ? authenticator.login() : manualSession();
         if (!session.isUsable()) {
-            throw new ModeusException("Токен Modeus истёк или истекает менее чем через минуту.");
+            throw new ModeusException(Reason.TOKEN_EXPIRED, "Токен Modeus истёк или истекает менее чем через минуту.");
         }
         cached = session;
         return session;
@@ -50,7 +51,7 @@ public class ModeusSessionProvider {
 
     private ModeusSession manualSession() {
         if (!StringUtils.hasText(properties.token())) {
-            throw new ModeusException("Задайте MODEUS_TOKEN или включите MODEUS_AUTH_MODE=SSO.");
+            throw new ModeusException(Reason.CONFIGURATION, "Задайте MODEUS_TOKEN или включите MODEUS_AUTH_MODE=SSO.");
         }
         var claims = claimsReader.read(properties.token());
         String personId = StringUtils.hasText(properties.personId())

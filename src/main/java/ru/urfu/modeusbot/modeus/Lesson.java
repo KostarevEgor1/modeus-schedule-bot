@@ -8,7 +8,6 @@ public record Lesson(
         String title,
         OffsetDateTime start,
         OffsetDateTime end,
-        String type,
         List<String> teachers,
         List<String> locations) {
 

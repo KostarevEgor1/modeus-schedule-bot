@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClientResponseException;
 import ru.urfu.modeusbot.auth.ModeusSession;
 import ru.urfu.modeusbot.auth.ModeusSessionProvider;
 import ru.urfu.modeusbot.config.ModeusProperties;
+import ru.urfu.modeusbot.modeus.ModeusException.Reason;
 import ru.urfu.modeusbot.schedule.ScheduleSource;
 
 @Component
@@ -82,23 +83,19 @@ public class ModeusClient implements ScheduleSource {
                     throw exception;
                 }
             } catch (ResourceAccessException exception) {
-                throw new ModeusException("Не удалось соединиться с Modeus. Проверьте сеть и повторите запрос.");
+                throw ModeusException.networkFailure("Запрос расписания Modeus", exception);
             } catch (RestClientException exception) {
-                throw new ModeusException("Не удалось прочитать ответ Modeus.");
+                throw new ModeusException(Reason.INVALID_RESPONSE, "Не удалось прочитать ответ Modeus.");
             }
         }
         if (response != null && response.path("_embedded").path("events").size() >= PAGE_SIZE) {
-            throw new ModeusException("Ответ достиг ограничения в 500 занятий; нужна поддержка пагинации.");
+            throw new ModeusException(Reason.INVALID_RESPONSE, "Ответ достиг ограничения в 500 занятий.");
         }
         return mapper.toLessons(response);
     }
 
     private ModeusException apiError(RestClientResponseException exception) {
-        int status = exception.getStatusCode().value();
-        if (status == 401 || status == 403) {
-            return new ModeusException("Modeus отклонил авторизацию. Проверьте токен или доступ учётной записи.");
-        }
-        return new ModeusException("Modeus вернул HTTP " + status + ". Повторите запрос позже.");
+        return ModeusException.httpFailure("Запрос расписания Modeus", exception.getStatusCode().value());
     }
 
     private record ScheduleRequest(int size, String timeMin, String timeMax,

@@ -10,13 +10,14 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
+import ru.urfu.modeusbot.modeus.ModeusException.Reason;
 
 @Component
 public class ModeusResponseMapper {
 
     public List<Lesson> toLessons(JsonNode response) {
         if (response == null || !response.path("_embedded").isObject()) {
-            throw new ModeusException("Некорректный ответ Modeus: отсутствует объект _embedded.");
+            throw new ModeusException(Reason.INVALID_RESPONSE, "Некорректный ответ Modeus: отсутствует объект _embedded.");
         }
         JsonNode embedded = response.path("_embedded");
         JsonNode events = embedded.path("events");
@@ -24,7 +25,7 @@ public class ModeusResponseMapper {
             return List.of();
         }
         if (!events.isArray()) {
-            throw new ModeusException("Некорректный ответ Modeus: поле events должно быть массивом.");
+            throw new ModeusException(Reason.INVALID_RESPONSE, "Некорректный ответ Modeus: поле events должно быть массивом.");
         }
         if (events.isEmpty()) {
             return List.of();
@@ -66,7 +67,7 @@ public class ModeusResponseMapper {
             for (JsonNode event : events) {
                 String id = event.path("id").asText("");
                 if (id.isBlank()) {
-                    throw new ModeusException("Некорректный ответ Modeus: занятие без идентификатора.");
+                    throw new ModeusException(Reason.INVALID_RESPONSE, "Некорректный ответ Modeus: занятие без идентификатора.");
                 }
                 JsonNode course = courses.get(linkId(event, "course-unit-realization"));
                 String title = course == null ? "" : course.path("name").asText("");
@@ -79,11 +80,10 @@ public class ModeusResponseMapper {
                 lessons.add(new Lesson(id, title,
                         OffsetDateTime.parse(event.path("start").asText()),
                         OffsetDateTime.parse(event.path("end").asText()),
-                        event.path("typeId").asText(""),
                         teachers.getOrDefault(id, List.of()), locations.getOrDefault(id, List.of())));
             }
         } catch (DateTimeParseException exception) {
-            throw new ModeusException("Некорректный ответ Modeus: невозможно прочитать время занятия.");
+            throw new ModeusException(Reason.INVALID_RESPONSE, "Некорректный ответ Modeus: невозможно прочитать время занятия.");
         }
         return List.copyOf(lessons);
     }
@@ -116,7 +116,7 @@ public class ModeusResponseMapper {
             path = path.replaceAll("/+$", "");
             return path.substring(path.lastIndexOf('/') + 1);
         } catch (IllegalArgumentException exception) {
-            throw new ModeusException("Некорректная ссылка на связанную сущность Modeus.");
+            throw new ModeusException(Reason.INVALID_RESPONSE, "Некорректная ссылка на связанную сущность Modeus.");
         }
     }
 

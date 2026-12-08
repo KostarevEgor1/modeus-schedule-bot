@@ -16,7 +16,7 @@ if ($Date -and $View -notin @('day', 'week')) {
     throw '-Date can only be used with -View day or -View week.'
 }
 if ($Date) {
-    $parsedDate = [DateTime]::ParseExact($Date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+    [void][DateTime]::ParseExact($Date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
 }
 
 $javaExecutable = if ([string]::IsNullOrWhiteSpace($JavaHome)) {
